@@ -2,6 +2,7 @@ package com.bookwormhelper
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,14 +18,17 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.bookwormhelper.data.RejectedWords
 import com.bookwormhelper.overlay.dp
 
 class MainActivity : Activity() {
     private lateinit var start: Button
+    private lateinit var restore: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         start = Button(this).apply { setOnClickListener { begin() } }
+        restore = Button(this).apply { setOnClickListener { confirmRestore() } }
         setContentView(ScrollView(this).apply {
             isFillViewport = true
             addView(LinearLayout(context).apply {
@@ -38,6 +42,7 @@ class MainActivity : Activity() {
                     text = "Stop overlay"
                     setOnClickListener { stopService(Intent(context, OverlayService::class.java)) }
                 })
+                addView(restore)
             })
         })
         if (savedInstanceState == null) handle(intent)
@@ -51,6 +56,24 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         start.text = if (Settings.canDrawOverlays(this)) "Start overlay" else "Allow display over other apps"
+        updateRestore()
+    }
+
+    private fun updateRestore() {
+        val count = RejectedWords.get(this).all().size
+        restore.text = "Restore hidden words ($count)"
+        restore.isEnabled = count > 0
+    }
+
+    private fun confirmRestore() {
+        AlertDialog.Builder(this)
+            .setMessage("Suggest all hidden words again?")
+            .setPositiveButton("Restore") { _, _ ->
+                RejectedWords.get(this).clear()
+                updateRestore()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun handle(intent: Intent) {
@@ -110,7 +133,9 @@ class MainActivity : Activity() {
 
         private const val HELP = "1. Tap Start and allow screen capture.\n\n" +
             "2. Open the game, tap \u201CCalibrate board\u201D and fit the grid to the 16 tiles.\n\n" +
-            "3. Words appear, longest first, and update when the board changes.\n\n" +
+            "3. Words appear, longest first, and update when the board changes. Grey words are rare " +
+            "and more likely to be refused.\n\n" +
+            "If the game refuses a word, tap its \u2715 to hide it for good.\n\n" +
             "Tap the green bubble to rescan. Tap a wrong letter to fix it.\n\n" +
             "Screen images are read on this device and never saved or sent."
     }

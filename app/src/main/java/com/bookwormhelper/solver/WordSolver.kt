@@ -5,7 +5,7 @@ const val WILDCARD = "?"
 
 /**
  * Words ordered longest first, then alphabetically, so a search can stop at the first hits.
- * The bundled list is already in that order, because sorting it on a phone takes seconds.
+ * The bundled lists are already in that order, because sorting it on a phone takes seconds.
  */
 class Dictionary(source: Sequence<String>) {
     val words: Array<String>
@@ -49,8 +49,11 @@ class Dictionary(source: Sequence<String>) {
 
 class WordSolver(private val dictionary: Dictionary) {
 
-    /** Finds words that use each tile at most once, in any order. Null tiles are ignored. */
-    fun solve(tiles: List<String?>, limit: Int = 30): List<String> {
+    /**
+     * Finds words that use each tile at most once, in any order. Null tiles are ignored.
+     * Words in [excluded] are skipped and do not count toward [limit].
+     */
+    fun solve(tiles: List<String?>, limit: Int = 30, excluded: Set<String> = emptySet()): List<String> {
         val available = IntArray(26)
         var wildcards = 0
         for (tile in tiles) when (tile) {
@@ -66,9 +69,9 @@ class WordSolver(private val dictionary: Dictionary) {
         for (i in dictionary.words.indices) {
             if (found.size >= limit) break
             val missing = dictionary.masks[i] and boardMask.inv()
-            if (Integer.bitCount(missing) <= wildcards && fits(dictionary.words[i], available, wildcards)) {
-                found += dictionary.words[i]
-            }
+            if (Integer.bitCount(missing) > wildcards) continue
+            val word = dictionary.words[i]
+            if (fits(word, available, wildcards) && word !in excluded) found += word
         }
         return found
     }

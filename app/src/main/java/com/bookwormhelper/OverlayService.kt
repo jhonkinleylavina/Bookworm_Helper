@@ -23,6 +23,7 @@ import android.view.Display
 import android.view.WindowManager
 import com.bookwormhelper.capture.BoardMonitor
 import com.bookwormhelper.capture.ScreenCapturer
+import com.bookwormhelper.data.RejectedWords
 import com.bookwormhelper.data.Settings
 import com.bookwormhelper.ocr.TemplateStore
 import com.bookwormhelper.ocr.Tile
@@ -31,6 +32,7 @@ import com.bookwormhelper.overlay.BubbleView
 import com.bookwormhelper.overlay.CalibrationView
 import com.bookwormhelper.overlay.OverlayWindow
 import com.bookwormhelper.overlay.SuggestionPanel
+import com.bookwormhelper.overlay.Suggestions
 import com.bookwormhelper.overlay.dp
 import com.bookwormhelper.solver.Dictionary
 import com.bookwormhelper.solver.WordSolver
@@ -46,6 +48,7 @@ class OverlayService : Service(), SuggestionPanel.Listener {
     private val worker = Handler(thread.looper)
 
     private lateinit var settings: Settings
+    private lateinit var rejected: RejectedWords
     private lateinit var templates: TemplateStore
     private lateinit var panel: SuggestionPanel
     private lateinit var panelWindow: OverlayWindow
@@ -60,11 +63,19 @@ class OverlayService : Service(), SuggestionPanel.Listener {
     // Worker thread only.
     private var capturer: ScreenCapturer? = null
     private val monitor = BoardMonitor()
-    private val solver by lazy {
+    private val commonWords by lazy { loadWords("words_common.txt") }
+    private val rareWords by lazy { loadWords("words_rare.txt") }
+
+    private fun loadWords(name: String): WordSolver {
         val start = SystemClock.elapsedRealtime()
-        WordSolver(assets.open("words.txt").bufferedReader().useLines { Dictionary(it) }).also {
-            Log.i("BookwormHelper", "Word list loaded in ${SystemClock.elapsedRealtime() - start} ms")
+        return WordSolver(assets.open(name).bufferedReader().useLines { Dictionary(it) }).also {
+            Log.i("BookwormHelper", "$name loaded in ${SystemClock.elapsedRealtime() - start} ms")
         }
+    }
+
+    private fun solve(labels: List<String?>): Suggestions {
+        val hidden = rejected.all()
+        return Suggestions(commonWords.solve(labels, 30, hidden), rareWords.solve(labels, 15, hidden))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -72,10 +83,11 @@ class OverlayService : Service(), SuggestionPanel.Listener {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        rejected = RejectedWords.get(this)
         templates = assets.open("glyphs.txt").bufferedReader().useLines {
             TemplateStore(it, File(filesDir, "learned.txt"))
         }
-        worker.post { solver } // load the word list now rather than during the first scan
+        worker.post { commonWords; rareWords } // load the word lists now rather than during the first scan
         val windows = getSystemService(WindowManager::class.java)
         screen = screenSize()
         panel = SuggestionPanel(this, this)
@@ -173,7 +185,7 @@ class OverlayService : Service(), SuggestionPanel.Listener {
             val nothing = labels == null || labels.all { it == null }
             if (labels != null && !nothing && (manual || monitor.accept(labels))) {
                 monitor.force(labels)
-                val words = solver.solve(labels)
+                val words = solve(labels)
                 main.post { show(read, words) }
             } else {
                 main.post {
@@ -189,7 +201,7 @@ class OverlayService : Service(), SuggestionPanel.Listener {
         }
     }
 
-    private fun show(read: List<Tile>, words: List<String>) {
+    private fun show(read: List<Tile>, words: Suggestions) {
         if (destroyed || !capturing) return
         tiles = read
         panel.show(read, words)
@@ -220,9 +232,33 @@ class OverlayService : Service(), SuggestionPanel.Listener {
         tiles = fixed
         worker.post {
             if (label != null && old.glyph != null) templates.learn(label, old.glyph)
-            val words = solver.solve(labels)
+            val words = solve(labels)
             monitor.force(labels)
             main.post { show(fixed, words) }
+        }
+    }
+
+    override fun onReject(word: String) {
+        rejected.add(word)
+        refreshWords { panel.offerUndo(word) }
+    }
+
+    override fun onUndoReject(word: String) {
+        rejected.remove(word)
+        refreshWords {}
+    }
+
+    /** Solves the current board again after the hidden words changed. */
+    private fun refreshWords(afterwards: () -> Unit) {
+        val board = tiles
+        worker.post {
+            val words = solve(board.map { it.label })
+            main.post {
+                if (tiles === board) { // otherwise a newer board is already showing
+                    show(board, words)
+                    afterwards()
+                }
+            }
         }
     }
 

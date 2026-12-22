@@ -1,6 +1,7 @@
 package com.bookwormhelper
 
 import com.bookwormhelper.capture.BoardMonitor
+import com.bookwormhelper.data.RejectedWords
 import com.bookwormhelper.ocr.PixelImage
 import com.bookwormhelper.ocr.TemplateStore
 import com.bookwormhelper.ocr.TileRecognizer
@@ -65,9 +66,8 @@ class CoreTest {
     }
 
     @Test fun fullDictionaryMatchesBruteForceAndIsFast() {
-        val dictionary = Dictionary(File(assets, "words.txt").readLines().asSequence())
-        assertTrue(dictionary.words.size > 170_000)
-        assertEquals("words.txt must be pre-sorted", dictionary.words.toList(), File(assets, "words.txt").readLines())
+        val dictionary = Dictionary((list("common") + list("rare")).asSequence())
+        assertEquals(171_496, dictionary.words.size)
         val s = WordSolver(dictionary)
         for (board in BOARDS) {
             val counts = board.groupingBy { it.lowercaseChar() }.eachCount()
@@ -80,6 +80,34 @@ class CoreTest {
         val start = System.nanoTime()
         repeat(20) { s.solve(tiles(BOARDS[0])) }
         println("solve: ${(System.nanoTime() - start) / 20_000_000.0} ms")
+    }
+
+    private fun list(name: String) = File(assets, "words_$name.txt").readLines()
+
+    @Test fun wordListsAreSortedAndSeparate() {
+        for (name in listOf("common", "rare")) {
+            assertEquals("$name must be pre-sorted", list(name), Dictionary(list(name).asSequence()).words.toList())
+        }
+        val common = list("common").toSet()
+        val rare = list("rare").toSet()
+        assertTrue(common.intersect(rare).isEmpty())
+        assertTrue(common.containsAll(listOf("carriage", "musicology", "amputations", "croupier")))
+        assertTrue(rare.containsAll(listOf("pirarucu", "ascogonium", "caliginous", "simoniacal")))
+    }
+
+    @Test fun excludedWordsAreReplacedByTheNextBest() {
+        val s = solver("stone", "tones", "nest", "one")
+        assertEquals(listOf("tones", "nest"), s.solve(tiles("STONE"), limit = 2, excluded = setOf("stone")))
+    }
+
+    @Test fun rejectedWordsPersistUndoAndClear() {
+        val file = File.createTempFile("rejected", ".txt")
+        try {
+            RejectedWords(file).apply { add("stone"); add("nest"); add("nest"); remove("stone") }
+            assertEquals(setOf("nest"), RejectedWords(file).all())
+            RejectedWords(file).clear()
+            assertEquals(emptySet<String>(), RejectedWords(file).all())
+        } finally { file.delete() }
     }
 
     @Test fun readsEveryTileInRealScreenshots() {

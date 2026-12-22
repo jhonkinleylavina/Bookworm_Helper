@@ -15,13 +15,17 @@ installs from unknown sources), or run `adb install -r release/BookwormHelper.ap
 3. Suggestions refresh when the board changes, and stay put while you pick tiles for a word.
 
 - Bubble: green = watching, grey = paused, red = capture ended (tap to restart). Tap it to rescan or reopen the panel.
+- White words are common; grey ones under "Less common" are more likely to be refused by the game.
+- If the game refuses a word, tap its ✕. It is never suggested again, unless you tap **Undo** or use
+  **Restore hidden words** in the app. Uninstalling the app also forgets hidden words.
 - Tap a letter in the panel to correct it. The shape is remembered. Orange letters are uncertain.
 - Drag the panel by its title. Scanning pauses while the panel or bubble covers the board.
 
 ## Limits
 - Android asks for screen-capture consent every session, and may end capture when the phone locks.
-- Words come from the public-domain ENABLE list. The game's dictionary differs, so it may reject some.
-- Gem bonuses and letter values are not considered; words are sorted by length only.
+- The game's own dictionary is not available, so it may still refuse some words. Words come from the
+  public-domain ENABLE list, split into common and rare using SCOWL ([notice](app/src/main/assets/THIRD_PARTY_NOTICES.txt)).
+- Gem bonuses and letter values are not considered; each group is sorted by length only.
 - Letter shapes come from the Cooper Black font. Another game or tile font needs corrections first.
 
 ## Develop
@@ -38,4 +42,4 @@ that shows those screenshots full screen, for trying the overlay without the gam
 
     adb shell am start -n com.bookwormhelper.test/com.bookwormhelper.fakegame.FakeGameActivity --ei index 0
 
-`tools/make_templates.py` regenerates the letter shapes.
+`tools/make_templates.py` regenerates the letter shapes, and `tools/make_words.py` the word lists.
