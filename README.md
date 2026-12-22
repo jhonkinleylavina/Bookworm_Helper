@@ -5,8 +5,8 @@ longest words you can spell. It only suggests words; it never taps for you. No i
 screen images are processed in memory and never saved.
 
 ## Install
-Copy `app/build/outputs/apk/debug/app-debug.apk` to the phone and open it (allow installs from
-unknown sources), or run `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Android 8.0+.
+Download [release/BookwormHelper.apk](release/BookwormHelper.apk) to the phone and open it (allow
+installs from unknown sources), or run `adb install -r release/BookwormHelper.apk`. Android 8.0+.
 
 ## Use
 1. Open Bookworm Helper, allow "display over other apps", tap **Start overlay** and share the **entire screen**.
@@ -28,6 +28,10 @@ unknown sources), or run `adb install -r app/build/outputs/apk/debug/app-debug.a
 Needs the Android SDK and JDK 17+ (`JAVA_HOME` can point to Android Studio's `jbr` folder).
 
     ./gradlew testDebugUnitTest assembleDebug
+
+The build output folder is not in Git. After a rebuild, refresh the downloadable copy:
+
+    cp app/build/outputs/apk/debug/app-debug.apk release/BookwormHelper.apk
 
 Unit tests read real boards cropped from `samples/`. `assembleDebugAndroidTest` builds a fake game
 that shows those screenshots full screen, for trying the overlay without the game:
