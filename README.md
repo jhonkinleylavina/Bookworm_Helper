@@ -1,0 +1,37 @@
+# Bookworm Helper
+
+Android overlay for Bookworm Adventures: reads the 4x4 tile board from the screen and lists the
+longest words you can spell. It only suggests words; it never taps for you. No internet permission;
+screen images are processed in memory and never saved.
+
+## Install
+Copy `app/build/outputs/apk/debug/app-debug.apk` to the phone and open it (allow installs from
+unknown sources), or run `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Android 8.0+.
+
+## Use
+1. Open Bookworm Helper, allow "display over other apps", tap **Start overlay** and share the **entire screen**.
+2. Open the game and tap **Calibrate board**. Drag the corners so the red lines fall between the tiles, then **Save**.
+   This is remembered for each screen orientation.
+3. Suggestions refresh when the board changes, and stay put while you pick tiles for a word.
+
+- Bubble: green = watching, grey = paused, red = capture ended (tap to restart). Tap it to rescan or reopen the panel.
+- Tap a letter in the panel to correct it. The shape is remembered. Orange letters are uncertain.
+- Drag the panel by its title. Scanning pauses while the panel or bubble covers the board.
+
+## Limits
+- Android asks for screen-capture consent every session, and may end capture when the phone locks.
+- Words come from the public-domain ENABLE list. The game's dictionary differs, so it may reject some.
+- Gem bonuses and letter values are not considered; words are sorted by length only.
+- Letter shapes come from the Cooper Black font. Another game or tile font needs corrections first.
+
+## Develop
+Needs the Android SDK and JDK 17+ (`JAVA_HOME` can point to Android Studio's `jbr` folder).
+
+    ./gradlew testDebugUnitTest assembleDebug
+
+Unit tests read real boards cropped from `samples/`. `assembleDebugAndroidTest` builds a fake game
+that shows those screenshots full screen, for trying the overlay without the game:
+
+    adb shell am start -n com.bookwormhelper.test/com.bookwormhelper.fakegame.FakeGameActivity --ei index 0
+
+`tools/make_templates.py` regenerates the letter shapes.
